@@ -1,0 +1,37 @@
+{
+  "name": "md-reader",
+  "productName": "MD Reader",
+  "version": "0.1.0",
+  "description": "Tiny desktop Markdown reader/editor",
+  "main": "main.js",
+  "scripts": {
+    "build:renderer": "node build-renderer.mjs",
+    "start": "npm run build:renderer && electron ."
+  },
+  "keywords": [
+    "markdown",
+    "editor",
+    "electron"
+  ],
+  "build": {
+    "productName": "MD Reader",
+    "mac": {
+      "icon": "assets/app-icon.icns"
+    },
+    "linux": {
+      "icon": "assets/icon.png"
+    },
+    "win": {
+      "icon": "assets/icon.png"
+    }
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@milkdown/crepe": "^7.19.0",
+    "@milkdown/kit": "^7.19.0",
+    "electron": "^38.7.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.3"
+  }
+}

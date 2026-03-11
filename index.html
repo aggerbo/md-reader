@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MD Reader</title>
+    <link rel="stylesheet" href="node_modules/@milkdown/crepe/lib/theme/common/style.css" />
+    <link rel="stylesheet" href="node_modules/@milkdown/crepe/lib/theme/nord/style.css" media="(prefers-color-scheme: light)" />
+    <link rel="stylesheet" href="node_modules/@milkdown/crepe/lib/theme/nord-dark/style.css" media="(prefers-color-scheme: dark)" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <main class="workspace">
+      <aside class="sidebar">
+        <ul id="fileList" class="file-list"></ul>
+        <div class="sidebar-bottom">
+          <details id="historyGroup" class="history-group">
+            <summary>
+              <span>Previously Opened</span>
+              <span id="historyCountBadge" class="history-badge">0</span>
+            </summary>
+            <ul id="historyList" class="history-list"></ul>
+          </details>
+        </div>
+      </aside>
+      <div id="sidebarResizer" class="sidebar-resizer" role="separator" aria-label="Resize sidebar" aria-orientation="vertical"></div>
+
+      <section class="pane">
+        <div id="editorHost" class="editor-host"></div>
+        <button id="copyBasecampBtn" class="copy-basecamp-button" type="button" aria-live="polite">
+          <span class="copy-basecamp-spinner" aria-hidden="true"></span>
+          <span id="copyBasecampLabel">Copy for Basecamp</span>
+        </button>
+      </section>
+    </main>
+
+    <div id="dropOverlay" class="drop-overlay" hidden>
+      <div class="drop-card">Drop a file to open it as a new tab</div>
+    </div>
+
+    <script src="renderer.js"></script>
+  </body>
+</html>
