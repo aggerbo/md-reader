@@ -1,4 +1,5 @@
-const { app, BrowserWindow, Menu, dialog, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
+const { execFile } = require('node:child_process');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
@@ -25,6 +26,33 @@ function sendCommandToRenderer(command) {
   }
 
   targetWindow.webContents.send('app:command', command);
+}
+
+function sendSidebarContextCommand(webContents, command, payload = {}) {
+  if (!webContents || webContents.isDestroyed()) {
+    return;
+  }
+
+  webContents.send('sidebar:context-command', { command, ...payload });
+}
+
+function revealInFinder(filePath) {
+  if (!filePath || typeof filePath !== 'string') {
+    return;
+  }
+
+  const resolvedPath = path.resolve(filePath);
+
+  if (process.platform === 'darwin') {
+    execFile('open', ['-R', resolvedPath], (error) => {
+      if (error) {
+        shell.showItemInFolder(resolvedPath);
+      }
+    });
+    return;
+  }
+
+  shell.showItemInFolder(resolvedPath);
 }
 
 function createAppMenu() {
@@ -258,6 +286,61 @@ ipcMain.handle('app:checkForUpdates', () => {
       ? 'No auto-updater is configured yet for this build.'
       : 'You are running a local development build. Starting the app does not reinstall it.'
   };
+});
+
+ipcMain.on('sidebar:showContextMenu', (event, payload) => {
+  const targetWindow = BrowserWindow.fromWebContents(event.sender);
+  if (!targetWindow || !payload || typeof payload !== 'object') {
+    return;
+  }
+
+  const kind = payload.kind;
+  const menuTemplate = [];
+
+  if (kind === 'open-doc' && typeof payload.docId === 'string') {
+    menuTemplate.push({
+      label: payload.isPinned ? 'Unpin from Top' : 'Pin to Top',
+      click: () => sendSidebarContextCommand(event.sender, 'toggle-pin', { docId: payload.docId })
+    });
+
+    menuTemplate.push({
+      label: 'Copy for Basecamp',
+      click: () => sendSidebarContextCommand(event.sender, 'copy-basecamp-doc', { docId: payload.docId })
+    });
+
+    if (typeof payload.filePath === 'string' && payload.filePath.length > 0) {
+      menuTemplate.push({
+        label: 'Reveal in Finder',
+        click: () => revealInFinder(payload.filePath)
+      });
+    }
+
+    menuTemplate.push({ type: 'separator' });
+    menuTemplate.push({
+      label: 'Remove from List',
+      click: () => sendSidebarContextCommand(event.sender, 'close-doc', { docId: payload.docId })
+    });
+  }
+
+  if (kind === 'history-file' && typeof payload.filePath === 'string' && payload.filePath.length > 0) {
+    menuTemplate.push({
+      label: 'Open',
+      click: () => sendSidebarContextCommand(event.sender, 'open-history-file', { filePath: payload.filePath })
+    });
+
+    menuTemplate.push({
+      label: 'Reveal in Finder',
+      click: () => revealInFinder(payload.filePath)
+    });
+  }
+
+  if (menuTemplate.length === 0) {
+    return;
+  }
+
+  Menu.buildFromTemplate(menuTemplate).popup({
+    window: targetWindow
+  });
 });
 
 app.on('open-file', (event, filePath) => {

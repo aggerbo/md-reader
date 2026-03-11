@@ -464,6 +464,7 @@ function renderFileList() {
   for (const doc of orderedDocs) {
     const item = document.createElement('li');
     item.className = 'file-item';
+    item.dataset.docId = doc.id;
 
     if (doc.isPinned) {
       item.classList.add('pinned');
@@ -519,6 +520,16 @@ function renderFileList() {
       await closeDoc(doc.id, item);
     });
 
+    item.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      ipcRenderer.send('sidebar:showContextMenu', {
+        kind: 'open-doc',
+        docId: doc.id,
+        filePath: doc.filePath,
+        isPinned: doc.isPinned
+      });
+    });
+
     item.appendChild(selectBtn);
     item.appendChild(pinBtn);
     item.appendChild(closeBtn);
@@ -562,6 +573,14 @@ function renderHistoryList() {
     openHistoryBtn.textContent = path.basename(item.filePath);
     openHistoryBtn.addEventListener('click', async () => {
       await openFileFromPath(item.filePath);
+    });
+
+    entry.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      ipcRenderer.send('sidebar:showContextMenu', {
+        kind: 'history-file',
+        filePath: item.filePath
+      });
     });
 
     entry.appendChild(openHistoryBtn);
@@ -1296,6 +1315,40 @@ ipcRenderer.on('app:command', (_event, command) => {
 
   if (command === 'check-updates') {
     void checkForUpdates();
+  }
+});
+
+ipcRenderer.on('sidebar:context-command', async (_event, payload) => {
+  if (!payload || typeof payload !== 'object' || typeof payload.command !== 'string') {
+    return;
+  }
+
+  if (payload.command === 'activate-doc' && typeof payload.docId === 'string') {
+    await activateDoc(payload.docId);
+    return;
+  }
+
+  if (payload.command === 'toggle-pin' && typeof payload.docId === 'string') {
+    togglePin(payload.docId);
+    return;
+  }
+
+  if (payload.command === 'close-doc' && typeof payload.docId === 'string') {
+    const sourceElement = fileList.querySelector(`[data-doc-id="${payload.docId}"]`);
+    await closeDoc(payload.docId, sourceElement);
+    return;
+  }
+
+  if (payload.command === 'copy-basecamp-doc' && typeof payload.docId === 'string') {
+    if (payload.docId !== activeDocId) {
+      await activateDoc(payload.docId);
+    }
+    await copyForBasecamp();
+    return;
+  }
+
+  if (payload.command === 'open-history-file' && typeof payload.filePath === 'string') {
+    await openFileFromPath(payload.filePath);
   }
 });
 

@@ -419,6 +419,8 @@ body.resizing-sidebar {
 .editor-host {
   width: 100%;
   flex: 1;
+  display: flex;
+  flex-direction: column;
   min-height: 0;
   overflow: auto;
   padding: 0;
@@ -449,6 +451,9 @@ body.resizing-sidebar {
 }
 
 .editor-host .milkdown {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   min-height: 100%;
   color: var(--editor-text);
   font-family: var(--font-ui);
@@ -479,6 +484,7 @@ body.resizing-sidebar {
 }
 
 .editor-host .milkdown .ProseMirror {
+  flex: 1;
   min-height: 100%;
   padding: 12px 22px 20px 56px !important;
   font-size: 17px;
