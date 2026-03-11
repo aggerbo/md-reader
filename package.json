@@ -6,7 +6,9 @@
   "main": "main.js",
   "scripts": {
     "build:renderer": "node build-renderer.mjs",
-    "start": "npm run build:renderer && electron ."
+    "start": "npm run build:renderer && electron .",
+    "pack": "npm run build:renderer && electron-builder --dir",
+    "dist:mac": "npm run build:renderer && electron-builder --mac"
   },
   "keywords": [
     "markdown",
@@ -14,9 +16,26 @@
     "electron"
   ],
   "build": {
+    "appId": "com.aggerbo.md-reader",
     "productName": "MD Reader",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "assets/**/*",
+      "index.html",
+      "main.js",
+      "package.json",
+      "renderer.js",
+      "styles.css"
+    ],
     "mac": {
-      "icon": "assets/app-icon.icns"
+      "icon": "assets/app-icon.icns",
+      "category": "public.app-category.productivity",
+      "target": [
+        "dmg",
+        "zip"
+      ]
     },
     "linux": {
       "icon": "assets/icon.png"
@@ -28,10 +47,11 @@
   "license": "MIT",
   "dependencies": {
     "@milkdown/crepe": "^7.19.0",
-    "@milkdown/kit": "^7.19.0",
-    "electron": "^38.7.1"
+    "@milkdown/kit": "^7.19.0"
   },
   "devDependencies": {
+    "electron": "^38.7.1",
+    "electron-builder": "^25.1.8",
     "esbuild": "^0.27.3"
   }
 }
