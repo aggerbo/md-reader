@@ -748,6 +748,40 @@ function plainTextToHtml(text) {
     .join('');
 }
 
+function tableToPreBlock(tableElement, targetDocument) {
+  const rows = [];
+  for (const tr of tableElement.querySelectorAll('tr')) {
+    const cells = [];
+    for (const cell of tr.querySelectorAll('th, td')) {
+      cells.push((cell.textContent || '').trim());
+    }
+    rows.push(cells);
+  }
+
+  if (rows.length === 0) {
+    return null;
+  }
+
+  const colCount = Math.max(...rows.map((r) => r.length));
+  const colWidths = [];
+  for (let c = 0; c < colCount; c++) {
+    colWidths[c] = Math.max(...rows.map((r) => (r[c] || '').length), 1);
+  }
+
+  const lines = [];
+  rows.forEach((row, i) => {
+    const padded = row.map((cell, c) => cell.padEnd(colWidths[c]));
+    lines.push(padded.join('  │  '));
+    if (i === 0) {
+      lines.push(colWidths.map((w) => '─'.repeat(w)).join('──┼──'));
+    }
+  });
+
+  const pre = targetDocument.createElement('pre');
+  pre.textContent = lines.join('\n');
+  return pre;
+}
+
 function sanitizeClipboardNode(node, targetDocument) {
   if (node.nodeType === Node.TEXT_NODE) {
     return targetDocument.createTextNode(node.textContent || '');
@@ -766,6 +800,10 @@ function sanitizeClipboardNode(node, targetDocument) {
 
   if (tagName === 'INPUT' && element.getAttribute('type') === 'checkbox') {
     return targetDocument.createTextNode(element.checked ? '☑ ' : '☐ ');
+  }
+
+  if (tagName === 'TABLE') {
+    return tableToPreBlock(element, targetDocument);
   }
 
   if (tagName === 'SPAN' || tagName === 'DIV' || tagName === 'SECTION' || tagName === 'LABEL') {
@@ -793,14 +831,14 @@ function sanitizeClipboardNode(node, targetDocument) {
     tagName === 'UL' ? 'ul' :
     tagName === 'OL' ? 'ol' :
     tagName === 'LI' ? 'li' :
-    tagName === 'P' ? 'p' :
+    tagName === 'P' ? '__br_block__' :
     tagName === 'BR' ? 'br' :
     tagName === 'H1' ? 'h1' :
-    tagName === 'H2' ? 'h2' :
-    tagName === 'H3' ? 'h3' :
-    tagName === 'H4' ? 'h4' :
-    tagName === 'H5' ? 'h5' :
-    tagName === 'H6' ? 'h6' :
+    tagName === 'H2' ? 'h1' :
+    tagName === 'H3' ? '__bold_br__' :
+    tagName === 'H4' ? '__bold_br__' :
+    tagName === 'H5' ? '__bold_br__' :
+    tagName === 'H6' ? '__bold_br__' :
     tagName === 'HR' ? 'hr' :
     tagName === 'IMG' ? 'img' :
     null;
@@ -813,6 +851,35 @@ function sanitizeClipboardNode(node, targetDocument) {
         fragment.appendChild(sanitizedChild);
       }
     }
+    return fragment;
+  }
+
+  if (mappedTagName === '__bold_br__') {
+    const fragment = targetDocument.createDocumentFragment();
+    const strong = targetDocument.createElement('strong');
+    for (const child of Array.from(element.childNodes)) {
+      const sanitizedChild = sanitizeClipboardNode(child, targetDocument);
+      if (sanitizedChild) {
+        strong.appendChild(sanitizedChild);
+      }
+    }
+    fragment.appendChild(strong);
+    fragment.appendChild(targetDocument.createElement('br'));
+    return fragment;
+  }
+
+  if (mappedTagName === '__br_block__') {
+    const fragment = targetDocument.createDocumentFragment();
+    for (const child of Array.from(element.childNodes)) {
+      const sanitizedChild = sanitizeClipboardNode(child, targetDocument);
+      if (sanitizedChild) {
+        fragment.appendChild(sanitizedChild);
+      }
+    }
+    if (fragment.childNodes.length === 0) {
+      return null;
+    }
+    fragment.appendChild(targetDocument.createElement('br'));
     return fragment;
   }
 
@@ -845,8 +912,27 @@ function sanitizeClipboardNode(node, targetDocument) {
     }
   }
 
-  if ((mappedTagName === 'p' || mappedTagName === 'li' || mappedTagName === 'blockquote') && cleanElement.childNodes.length === 0) {
-    cleanElement.appendChild(targetDocument.createElement('br'));
+  if (cleanElement.childNodes.length === 0) {
+    if (mappedTagName === 'li' || mappedTagName === 'blockquote') {
+      cleanElement.appendChild(targetDocument.createElement('br'));
+    }
+  }
+
+  if (mappedTagName === 'li') {
+    // Strip leading list-marker text (e.g. "1." or "2.") that Milkdown keeps
+    // inside the <li> — Basecamp's <ol> already numbers them.
+    const first = cleanElement.firstChild;
+    if (first && first.nodeType === Node.TEXT_NODE) {
+      first.textContent = first.textContent.replace(/^\s*\d+\.\s*/, '');
+      if (!first.textContent) {
+        cleanElement.removeChild(first);
+      }
+    }
+    // Remove trailing <br> inside <li> — the list item itself provides spacing.
+    const last = cleanElement.lastChild;
+    if (last && last.nodeName === 'BR') {
+      cleanElement.removeChild(last);
+    }
   }
 
   return cleanElement;
@@ -866,7 +952,12 @@ function buildBasecampHtml() {
     }
   }
 
-  const html = container.innerHTML.trim();
+  let html = container.innerHTML.trim();
+  // Add extra line break above titles, but not the very first element.
+  html = html.replace(/<h1>/g, '<br><h1>');
+  if (html.startsWith('<br>')) {
+    html = html.slice(4);
+  }
   return html || plainTextToHtml(markdownToPlainText(getCurrentMarkdown()));
 }
 
